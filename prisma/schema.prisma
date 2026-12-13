@@ -1,0 +1,130 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id         String   @id @default(cuid())
+  name       String
+  timezone   String   @default("Asia/Shanghai")
+  workStart  Int      @default(9)
+  workEnd    Int      @default(22)
+  bufferRate Float    @default(0.2)
+  aiEnabled  Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  tasks      Task[]
+  blocks     ScheduleBlock[]
+  plans      PlanRevision[]
+  notes      Insight[]
+  activities Activity[]
+}
+
+model Task {
+  id          String    @id @default(cuid())
+  userId      String
+  title       String
+  note        String?
+  status      String    @default("todo") // todo | doing | done | dropped
+  priority    Int       @default(2) // 1 高 2 中 3 低
+  estimateMin Int? // 预计完成所需时间（分钟），可留空
+  expectedStartAt DateTime? // 预计开始时间，可留空
+  dueAt       DateTime?
+  parentId    String?
+  tags        String    @default("")
+  source      String    @default("manual") // manual | ai
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  user    User             @relation(fields: [userId], references: [id])
+  parent  Task?            @relation("SubTasks", fields: [parentId], references: [id])
+  children Task[]          @relation("SubTasks")
+  logs    TaskLog[]
+  blocks  ScheduleBlock[]
+
+  @@index([userId, status])
+  @@index([dueAt])
+}
+
+model TaskLog {
+  id           String   @id @default(cuid())
+  taskId       String
+  startedAt    DateTime
+  endedAt      DateTime
+  minutes      Int
+  progressNote String   @default("")
+  auto         Boolean  @default(false) // 由「标记完成」自动生成，撤回时一并回滚
+  createdAt    DateTime @default(now())
+
+  task Task @relation(fields: [taskId], references: [id])
+
+  @@index([taskId, startedAt])
+}
+
+model ScheduleBlock {
+  id        String    @id @default(cuid())
+  userId    String
+  taskId    String?
+  title     String
+  startAt   DateTime
+  endAt     DateTime
+  kind      String    @default("task") // task | meet | break
+  locked    Boolean   @default(false)
+  status    String    @default("planned") // planned | done | deferred
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  user User  @relation(fields: [userId], references: [id])
+  task Task? @relation(fields: [taskId], references: [id])
+
+  @@index([userId, startAt])
+}
+
+model PlanRevision {
+  id         String    @id @default(cuid())
+  userId     String
+  date       DateTime
+  payload    String    @default("[]")
+  reason     String    @default("")
+  source     String    @default("ai") // ai | manual
+  approvedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId, date])
+}
+
+model Insight {
+  id        String   @id @default(cuid())
+  userId    String
+  period    String   @default("day") // day | week
+  startDate DateTime
+  metrics   String   @default("{}")
+  text      String   @default("")
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+}
+
+model Activity {
+  id        String   @id @default(cuid())
+  userId    String
+  type      String // task.create | task.start | task.done | task.revert | task.drop | block.lock
+  title     String
+  category  String   @default("未分类")
+  minutes   Int      @default(0)
+  refId     String?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId, createdAt])
+  @@index([userId, category])
+}
