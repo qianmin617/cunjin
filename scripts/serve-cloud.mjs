@@ -21,13 +21,15 @@ function readDotEnv(key) {
   }
 }
 
-// 密码优先取启动参数，其次取环境变量，最后读 .env
+// 密码优先取启动参数，其次取环境变量，最后读 .env。
+// 三者都没有或为空 → 不启用登录门，打开链接即用。
 const pw = process.argv[2] || process.env.APP_PASSWORD || readDotEnv("APP_PASSWORD");
-if (!pw) {
-  console.error("[serve-cloud] 缺少 APP_PASSWORD：请在 .env 配置，或用 node scripts/serve-cloud.mjs <password> 启动");
-  process.exit(1);
+if (pw) {
+  process.env.APP_PASSWORD = pw;
+} else {
+  delete process.env.APP_PASSWORD;
+  console.log("[serve-cloud] 未设置 APP_PASSWORD，免登录模式运行");
 }
-process.env.APP_PASSWORD = pw;
 process.env.NODE_ENV = "production";
 
 // 云端数据文件：工作区之外的固定绝对路径，避免被重新发布的源文件覆盖

@@ -4,6 +4,8 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "寸进 · 任务与日程工作台",
   description: "排得下、做得完、记得住：以日志为事实的个人任务与日程闭环",
+  // 私人工具：不希望被搜索引擎收录
+  robots: { index: false, follow: false },
 };
 
 const themeScript = `
