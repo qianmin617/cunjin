@@ -3,16 +3,28 @@
 // 所以云端数据库放在沙箱工作区之外（$HOME/cunjin-data/dev.db），重发布不会清掉数据；
 // 访问密码通过启动命令传入：node scripts/serve-cloud.mjs <APP_PASSWORD>
 import { spawnSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 process.chdir(root);
 
-const pw = process.argv[2] || process.env.APP_PASSWORD;
+// 读取项目根 .env 里的某个键（云端发布时 .env 会随源文件一起上传）
+function readDotEnv(key) {
+  try {
+    const text = readFileSync(join(root, ".env"), "utf8");
+    const m = text.match(new RegExp("^" + key + "\\s*=\\s*\"?([^\"\\r\\n]*)\"?\\s*$", "m"));
+    return m ? m[1] : "";
+  } catch {
+    return "";
+  }
+}
+
+// 密码优先取启动参数，其次取环境变量，最后读 .env
+const pw = process.argv[2] || process.env.APP_PASSWORD || readDotEnv("APP_PASSWORD");
 if (!pw) {
-  console.error("[serve-cloud] 缺少 APP_PASSWORD：请用 node scripts/serve-cloud.mjs <password> 启动");
+  console.error("[serve-cloud] 缺少 APP_PASSWORD：请在 .env 配置，或用 node scripts/serve-cloud.mjs <password> 启动");
   process.exit(1);
 }
 process.env.APP_PASSWORD = pw;
