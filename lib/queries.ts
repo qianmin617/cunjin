@@ -3,8 +3,18 @@ import { categoryOf } from "./activity";
 
 export async function getCurrentUser() {
   const user = await prisma.user.findFirst({ orderBy: { createdAt: "asc" } });
-  if (!user) throw new Error("数据库为空，请先执行 npm run db:seed");
-  return user;
+  if (user) return user;
+  // 全新的库（例如刚上云端）没有用户记录：首次访问时自动建一个默认用户，
+  // 不再要求手动跑 db:seed（seed 会顺带灌演示任务，不适合日常库）
+  try {
+    return await prisma.user.create({
+      data: { name: "我", workStart: 9, workEnd: 22, bufferRate: 0.2 },
+    });
+  } catch {
+    const again = await prisma.user.findFirst({ orderBy: { createdAt: "asc" } });
+    if (again) return again;
+    throw new Error("无法初始化用户");
+  }
 }
 
 export function dayRange(base = new Date()) {
