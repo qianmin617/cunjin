@@ -64,13 +64,13 @@ DATABASE_URL="<连接串>" npm run db:seed
 
 Vercel → Add New → Project → 选 `cunjin` 仓库。Framework 自动识别为 Next.js。
 
-**必须改一处 Build Command**（Settings → Build & Development Settings → Build Command 覆盖）：
+**Build Command 不用改。** `package.json` 里已有 `vercel-build` 脚本：
 
 ```
 prisma generate --schema prisma/schema.postgres.prisma && next build
 ```
 
-原因：默认的 `next build` 会用 SQLite 版 schema 生成客户端，连不上 Postgres。
+Vercel 会自动优先执行它，从而用 Postgres 版 schema 生成客户端。（默认的 `next build` 会按 SQLite 版生成，连不上 Postgres。）
 
 ### 第 5 步：配环境变量（Settings → Environment Variables）
 
