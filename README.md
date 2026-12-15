@@ -12,7 +12,29 @@
 
 页面按请求实时读库（`force-dynamic`），不会出现"第二天打开还是昨天"的情况。
 
-想上公网、或想换设备用，见 **[DEPLOY.md](DEPLOY.md)**（Vercel + Postgres / 一键发布 / 自建服务器三条路线）。
+### 访问密码
+
+`.env` 里的 `APP_PASSWORD` 配了就启用登录页（本机和云端都用这一个密码，30 天免登录）；留空或删掉则本机完全免登录。现在本机与云端都已配置，改密码 = 改 `.env` 的 `APP_PASSWORD` 后重启（本机）或重新发布（云端）。
+
+## 云端（WorkBuddy 内置发布，开机能用、关电脑也能用）
+
+线上地址由「发布为应用」生成（带 `?sharecode=...`，缺了会被网关 403）。要更新线上：
+
+```bash
+cd cunjin
+npm run build:safe      # 必须在本地构建，发布工具不会在云端构建
+```
+
+然后让助手重新发布，启动命令为 `node scripts/serve-cloud.mjs`（密码自动从 `.env` 读取，不要写进命令）。
+
+几个云端约束（踩过的坑）：
+
+- **数据库**：云端用沙箱里的 SQLite，放在 `$HOME/cunjin-data/dev.db`（工作区之外），重新发布不会清掉；本机 `prisma/dev.db` 与云端库互相独立。
+- **不要用 Server Action 表单**：托管网关 WAF 会拦截 `multipart/form-data` 正文里的 `$`，而 Next Server Action 的表单协议必带 `$ACTION_*` 字段（403）。所有写操作都走 `POST /api/do`（JSON，逻辑仍在 `lib/actions.ts`），登录走 `POST /api/login`。
+- **首次启动**：`scripts/serve-cloud.mjs` 会补 `prisma generate`、缺库时 `db push`、空库首次访问自动建默认用户。
+- `next.config.ts` 的 `allowedOrigins` 放行了 `*.app.workbuddy.host`。
+
+想换 Vercel 等别的托管，见 **[DEPLOY.md](DEPLOY.md)**。
 
 ## 开发
 
