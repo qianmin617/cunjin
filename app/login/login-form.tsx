@@ -1,15 +1,39 @@
 "use client";
 
-import { useActionState } from "react";
-import { login, type LoginState } from "./actions";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { postJson } from "@/lib/client-api";
 
-const initial: LoginState = { ok: true, message: "" };
+type LoginState = { ok: boolean; message: string };
 
 export default function LoginForm() {
-  const [state, formAction, pending] = useActionState(login, initial);
+  const router = useRouter();
+  const [state, setState] = useState<LoginState>({ ok: true, message: "" });
+  const [pending, setPending] = useState(false);
+
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (pending) return;
+    const fd = new FormData(e.currentTarget);
+    const password = String(fd.get("password") ?? "");
+    setPending(true);
+    try {
+      const res = await postJson<LoginState>("/api/login", { password });
+      if (!res.ok) {
+        setState({ ok: false, message: res.message || "密码不对" });
+        return;
+      }
+      router.replace("/today");
+      router.refresh();
+    } catch (err) {
+      setState({ ok: false, message: err instanceof Error ? err.message : "验证失败，稍后再试" });
+    } finally {
+      setPending(false);
+    }
+  }
 
   return (
-    <form action={formAction} className="card p-6 w-full max-w-[360px]">
+    <form onSubmit={onSubmit} className="card p-6 w-full max-w-[360px]">
       <h1 className="text-[18px] font-semibold">「寸进」</h1>
       <p className="muted text-[12.5px] mt-1 mb-5">输入访问密码继续</p>
       <label htmlFor="password" className="text-[12.5px] muted">

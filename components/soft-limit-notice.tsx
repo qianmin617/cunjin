@@ -1,17 +1,30 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { Info, X } from "lucide-react";
-import { deferLowestBlock } from "@/lib/actions";
+import { callAction } from "@/lib/client-api";
 import { minutesToHM } from "@/lib/format";
 
 export default function SoftLimitNotice({ committed, limit }: { committed: number; limit: number }) {
+  const router = useRouter();
   const [dismissed, setDismissed] = useState(false);
   const [pending, startTransition] = useTransition();
 
   if (committed <= limit || dismissed) return null;
 
   const over = committed - limit;
+
+  function defer() {
+    startTransition(async () => {
+      try {
+        await callAction("deferLowestBlock");
+        router.refresh();
+      } catch {
+        // 顺延失败时保留提醒，用户可再点一次
+      }
+    });
+  }
 
   return (
     <div className="soft-note mb-4" role="status" aria-live="polite">
@@ -24,11 +37,9 @@ export default function SoftLimitNotice({ committed, limit }: { committed: numbe
           不影响你继续排，只是提醒一句：排太满的时候，最先崩的往往是晚上。
         </p>
         <div className="flex flex-wrap items-center gap-2 mt-2">
-          <form action={deferLowestBlock}>
-            <button type="submit" className="btn !h-7 !text-[11.5px]" disabled={pending}>
-              {pending ? "处理中…" : "顺延最低优先级的一项"}
-            </button>
-          </form>
+          <button type="button" className="btn !h-7 !text-[11.5px]" disabled={pending} onClick={defer}>
+            {pending ? "处理中…" : "顺延最低优先级的一项"}
+          </button>
           <button type="button" className="btn !h-7 !text-[11.5px]" onClick={() => setDismissed(true)}>
             知道了，今天就这样
           </button>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import {
   CheckCircle2,
   Clock,
@@ -12,7 +13,7 @@ import {
   Undo2,
   X,
 } from "lucide-react";
-import { lockBlock, moveBlock, removeBlock, setTaskStatus, updateBlock } from "@/lib/actions";
+import { callAction, type ApiResult } from "@/lib/client-api";
 
 export type BlockDTO = {
   id: string;
@@ -59,6 +60,7 @@ export default function DayTimeline({
   workStart: number;
   workEnd: number;
 }) {
+  const router = useRouter();
   const [menu, setMenu] = useState<MenuState>(null);
   const [editing, setEditing] = useState<BlockDTO | null>(null);
   const [drag, setDrag] = useState<DragState>(null);
@@ -92,13 +94,37 @@ export default function DayTimeline({
     return () => window.removeEventListener("keydown", onKey);
   }, [editing]);
 
-  function run(fn: (fd: FormData) => Promise<void>, data: Record<string, string>) {
-    const fd = new FormData();
-    Object.entries(data).forEach(([k, v]) => fd.append(k, v));
+  function run(name: string, payload: Record<string, unknown>) {
     setMenu(null);
     startTransition(async () => {
-      await fn(fd);
+      try {
+        const res = await callAction<ApiResult>(name, payload);
+        if (!res.ok && res.message) setMsg({ ok: false, text: res.message });
+        router.refresh();
+      } catch (err) {
+        setMsg({ ok: false, text: err instanceof Error ? err.message : "操作失败，请重试" });
+      }
     });
+  }
+
+  async function saveEdit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!editing) return;
+    const fd = new FormData(e.currentTarget);
+    try {
+      await callAction("updateBlock", {
+        id: editing.id,
+        title: fd.get("title") ?? "",
+        start: fd.get("start") ?? "",
+        minutes: fd.get("minutes") ?? "",
+        kind: fd.get("kind") ?? "task",
+        locked: fd.get("locked") === "on",
+      });
+      setEditing(null);
+      router.refresh();
+    } catch (err) {
+      setMsg({ ok: false, text: err instanceof Error ? err.message : "保存失败，请重试" });
+    }
   }
 
   function openMenuAt(x: number, y: number, block: BlockDTO) {
@@ -137,8 +163,13 @@ export default function DayTimeline({
 
     setMsg(null);
     startTransition(async () => {
-      const res = await moveBlock(b.id, previewStart);
-      setMsg({ ok: res.ok, text: res.message });
+      try {
+        const res = await callAction<ApiResult>("moveBlock", { blockId: b.id, startMinutes: previewStart });
+        setMsg({ ok: res.ok, text: res.message });
+        if (res.ok) router.refresh();
+      } catch (err) {
+        setMsg({ ok: false, text: err instanceof Error ? err.message : "移动失败，请重试" });
+      }
     });
   }
 
@@ -293,7 +324,7 @@ export default function DayTimeline({
                         disabled={pending}
                         title={done ? "撤回完成（同时回滚这次自动记录的耗时）" : "标记完成（自动记录本次耗时）"}
                         onClick={() =>
-                          run(setTaskStatus, { id: b.taskId as string, status: done ? "doing" : "done" })
+                          run("setTaskStatus", { id: b.taskId as string, status: done ? "doing" : "done" })
                         }
                       >
                         {done ? <Undo2 size={13} strokeWidth={1.8} /> : <CheckCircle2 size={13} strokeWidth={1.8} />}
@@ -304,7 +335,7 @@ export default function DayTimeline({
                       className="btn !h-7 !px-2 !text-[11.5px]"
                       disabled={pending}
                       title={b.locked ? "已锁定，重排时不会移动" : "未锁定，可被重排"}
-                      onClick={() => run(lockBlock, { id: b.id, locked: String(!b.locked) })}
+                      onClick={() => run("lockBlock", { id: b.id, locked: !b.locked })}
                     >
                       {b.locked ? <Lock size={13} strokeWidth={1.8} /> : <LockOpen size={13} strokeWidth={1.8} />}
                     </button>
@@ -355,7 +386,7 @@ export default function DayTimeline({
               role="menuitem"
               className="ctx-item"
               onClick={() =>
-                run(setTaskStatus, {
+                run("setTaskStatus", {
                   id: menu.block.taskId as string,
                   status: menu.block.taskStatus === "done" ? "doing" : "done",
                 })
@@ -376,7 +407,7 @@ export default function DayTimeline({
             type="button"
             role="menuitem"
             className="ctx-item"
-            onClick={() => run(lockBlock, { id: menu.block.id, locked: String(!menu.block.locked) })}
+            onClick={() => run("lockBlock", { id: menu.block.id, locked: !menu.block.locked })}
           >
             {menu.block.locked ? (
               <>
@@ -394,7 +425,7 @@ export default function DayTimeline({
             role="menuitem"
             className="ctx-item"
             data-danger="true"
-            onClick={() => run(removeBlock, { id: menu.block.id })}
+            onClick={() => run("removeBlock", { id: menu.block.id })}
           >
             <Trash2 size={13} strokeWidth={1.8} /> 移出今日
           </button>
@@ -416,12 +447,7 @@ export default function DayTimeline({
               </button>
             </div>
 
-            <form
-              action={async (fd) => {
-                await updateBlock(fd);
-                setEditing(null);
-              }}
-            >
+            <form onSubmit={saveEdit}>
               <input type="hidden" name="id" value={editing.id} />
               <label className="block text-[12.5px] mb-2.5">
                 <span className="muted">标题</span>
@@ -474,12 +500,9 @@ export default function DayTimeline({
                   className="btn"
                   style={{ color: "var(--danger)" }}
                   onClick={() => {
-                    const fd = new FormData();
-                    fd.append("id", editing.id);
+                    const id = editing.id;
                     setEditing(null);
-                    startTransition(async () => {
-                      await removeBlock(fd);
-                    });
+                    run("removeBlock", { id });
                   }}
                 >
                   <Trash2 size={14} strokeWidth={1.8} /> 移出今日

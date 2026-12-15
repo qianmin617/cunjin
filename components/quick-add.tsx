@@ -1,13 +1,16 @@
 "use client";
 
-import { useActionState, useRef, useEffect } from "react";
+import { useRef, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
-import { createTask, type ActionState } from "@/lib/actions";
+import { callAction } from "@/lib/client-api";
 
-const initial: ActionState = null;
+type ActionState = { ok: boolean; message: string } | null;
 
 export default function QuickAdd() {
-  const [state, formAction, pending] = useActionState(createTask, initial);
+  const router = useRouter();
+  const [state, setState] = useState<ActionState>(null);
+  const [pending, setPending] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -34,8 +37,30 @@ export default function QuickAdd() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (pending) return;
+    const fd = new FormData(e.currentTarget);
+    setPending(true);
+    try {
+      const res = await callAction("createTask", {
+        title: fd.get("title") ?? "",
+        priority: fd.get("priority") ?? 2,
+        tags: fd.get("tags") ?? "",
+        estimateMin: fd.get("estimateMin") ?? "",
+        startTime: fd.get("startTime") ?? "",
+      });
+      setState({ ok: res.ok, message: res.message });
+      if (res.ok) router.refresh();
+    } catch (err) {
+      setState({ ok: false, message: err instanceof Error ? err.message : "保存失败，稍后再试" });
+    } finally {
+      setPending(false);
+    }
+  }
+
   return (
-    <form ref={formRef} action={formAction} className="card p-3">
+    <form ref={formRef} onSubmit={onSubmit} className="card p-3">
       <div className="flex items-center gap-2">
         <input
           ref={inputRef}

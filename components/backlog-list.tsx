@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { CalendarPlus } from "lucide-react";
-import { scheduleTask } from "@/lib/actions";
+import { callAction, type ApiResult } from "@/lib/client-api";
 import { estimateText, priorityColor, priorityLabel } from "@/lib/format";
 
 export type BacklogItem = {
@@ -15,6 +16,7 @@ export type BacklogItem = {
 };
 
 export default function BacklogList({ items, total }: { items: BacklogItem[]; total: number }) {
+  const router = useRouter();
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [, startTransition] = useTransition();
@@ -23,9 +25,15 @@ export default function BacklogList({ items, total }: { items: BacklogItem[]; to
     setPendingId(id);
     setMsg(null);
     startTransition(async () => {
-      const res = await scheduleTask(id);
-      setMsg({ ok: res.ok, text: res.message });
-      setPendingId(null);
+      try {
+        const res = await callAction<ApiResult>("scheduleTask", { taskId: id });
+        setMsg({ ok: res.ok, text: res.message });
+        if (res.ok) router.refresh();
+      } catch (err) {
+        setMsg({ ok: false, text: err instanceof Error ? err.message : "排入失败，稍后再试" });
+      } finally {
+        setPendingId(null);
+      }
     });
   }
 

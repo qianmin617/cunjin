@@ -7,7 +7,11 @@ const nextConfig: NextConfig = {
   typedRoutes: false,
   devIndicators: false,
   experimental: {
-    serverActions: { bodySizeLimit: "1mb" },
+    serverActions: {
+      bodySizeLimit: "1mb",
+      // 云端走反向代理，Origin 是公网域名，需显式放行，否则 Server Action 会 403
+      allowedOrigins: ["cunjin-04135.app.workbuddy.host", "*.app.workbuddy.host"],
+    },
   },
 };
 

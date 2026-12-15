@@ -1,10 +1,13 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { Check, Sparkles, Trash2, X } from "lucide-react";
-import { applyDraft, createDraft, type DraftItem } from "@/lib/actions";
+import type { DraftItem, DraftResult } from "@/lib/actions";
+import { callAction, type ApiResult } from "@/lib/client-api";
 
 export default function AiPlanButton() {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [items, setItems] = useState<DraftItem[]>([]);
@@ -23,7 +26,7 @@ export default function AiPlanButton() {
     setRevisionId(null);
     setReason("");
     try {
-      const res = await createDraft();
+      const res = await callAction<DraftResult>("createDraft");
       if (!res.ok) {
         setMsg({ ok: false, text: res.message });
       } else {
@@ -42,15 +45,20 @@ export default function AiPlanButton() {
   function confirm() {
     if (!revisionId) return;
     startTransition(async () => {
-      const res = await applyDraft(
-        revisionId,
-        items.map((i) => i.taskId),
-      );
-      setMsg({ ok: res.ok, text: res.message });
-      if (res.ok) {
-        setOpen(false);
-        setItems([]);
-        setRevisionId(null);
+      try {
+        const res = await callAction<ApiResult>("applyDraft", {
+          revisionId,
+          keepTaskIds: items.map((i) => i.taskId),
+        });
+        setMsg({ ok: res.ok, text: res.message });
+        if (res.ok) {
+          setOpen(false);
+          setItems([]);
+          setRevisionId(null);
+          router.refresh();
+        }
+      } catch (err) {
+        setMsg({ ok: false, text: err instanceof Error ? err.message : "排入失败，稍后再试" });
       }
     });
   }

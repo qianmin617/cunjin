@@ -1,5 +1,5 @@
 import { Database, KeyRound, Sparkles } from "lucide-react";
-import { setAiEnabled } from "@/lib/actions";
+import AiToggle from "@/components/ai-toggle";
 import { getCurrentUser } from "@/lib/queries";
 import { prisma } from "@/lib/db";
 
@@ -59,12 +59,7 @@ export default async function SettingsPage() {
             <Sparkles size={15} strokeWidth={1.8} />
             允许 AI 生成排程草案与日结
           </div>
-          <form action={setAiEnabled}>
-            <input type="hidden" name="enabled" value={String(!user.aiEnabled)} />
-            <button type="submit" className="btn !h-7 !text-[11.5px]">
-              {user.aiEnabled ? "关闭 AI" : "开启 AI"}
-            </button>
-          </form>
+          <AiToggle enabled={user.aiEnabled} />
         </div>
         <div className="flex items-center justify-between gap-3 py-1.5 border-t" style={{ borderColor: "var(--line)" }}>
           <div className="flex items-center gap-2 text-[13px]">

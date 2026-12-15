@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Play, Square, Undo2 } from "lucide-react";
-import { setTaskStatus } from "@/lib/actions";
+import TaskStatusButton from "@/components/task-status-button";
 import { dueLabel, estimateText, hm, minutesToHM, priorityColor, priorityLabel, statusClass, statusLabel } from "@/lib/format";
 import { getCurrentUser, getToday } from "@/lib/queries";
 
@@ -90,31 +90,19 @@ export default async function TasksPage() {
                         <span className={`${statusClass(t.status)} shrink-0`}>{statusLabel(t.status)}</span>
                         <div className="flex items-center gap-1 shrink-0">
                           {t.status !== "doing" && t.status !== "done" && (
-                            <form action={setTaskStatus}>
-                              <input type="hidden" name="id" value={t.id} />
-                              <input type="hidden" name="status" value="doing" />
-                              <button className="btn !h-7 !px-2" type="submit" title="开始">
-                                <Play size={13} strokeWidth={1.8} />
-                              </button>
-                            </form>
+                            <TaskStatusButton id={t.id} status="doing" title="开始">
+                              <Play size={13} strokeWidth={1.8} />
+                            </TaskStatusButton>
                           )}
                           {t.status === "doing" && (
-                            <form action={setTaskStatus}>
-                              <input type="hidden" name="id" value={t.id} />
-                              <input type="hidden" name="status" value="done" />
-                              <button className="btn !h-7 !px-2" type="submit" title="完成">
-                                <Square size={13} strokeWidth={1.8} />
-                              </button>
-                            </form>
+                            <TaskStatusButton id={t.id} status="done" title="完成">
+                              <Square size={13} strokeWidth={1.8} />
+                            </TaskStatusButton>
                           )}
                           {t.status === "done" && (
-                            <form action={setTaskStatus}>
-                              <input type="hidden" name="id" value={t.id} />
-                              <input type="hidden" name="status" value="todo" />
-                              <button className="btn !h-7 !px-2" type="submit" title="撤销">
-                                <Undo2 size={13} strokeWidth={1.8} />
-                              </button>
-                            </form>
+                            <TaskStatusButton id={t.id} status="todo" title="撤销">
+                              <Undo2 size={13} strokeWidth={1.8} />
+                            </TaskStatusButton>
                           )}
                         </div>
                       </li>
